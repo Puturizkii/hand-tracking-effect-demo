@@ -58,6 +58,7 @@
       <h1>Finger Frame Scan</h1>
     </div>
     <div class="status-pill" id="statusPill" role="status"><span class="status-dot"></span><span id="statusText">IDLE</span></div>
+    <button id="stopBtn" hidden>Matikan kamera</button>
     <button class="panel-toggle" id="panelToggle" aria-controls="panel" aria-expanded="false">Pengaturan</button>
   </header>
 
@@ -135,6 +136,7 @@ const effectModeSel = $("effectMode"), fingerField = $("fingerField"), trackFing
 const smoothingInput = $("smoothing"), smoothVal = $("smoothVal");
 const debugToggle = $("debugToggle"), mirrorToggle = $("mirrorToggle");
 const recordBtn = $("recordBtn"), downloadBtn = $("downloadBtn");
+const stopBtn = $("stopBtn");
 
 const THUMB_TIP = 4, INDEX_TIP = 8;
 let SMOOTHING = 0.5;
@@ -148,9 +150,11 @@ let running = false;
 let missingFrames = 0;
 const MAX_MISSING_FRAMES = 6;
 let lastQuad = null;
+let lastPoint = null;
+let lastVideoTime = -1;
 const t0 = performance.now();
 let lastFrameTime = performance.now();
-let recorder = null, recordedChunks = [], recordedBlobUrl = null;
+let recorder = null, recordedBlobUrl = null;
 
 // ---------- EMA smoothers ----------
 function makeSmoother() {
@@ -172,6 +176,13 @@ const smoothers = {
   rightThumb: makeSmoother(), rightIndex: makeSmoother(),
   single: makeSmoother(),
 };
+
+function resetTracking() {
+  missingFrames = 0;
+  lastQuad = null;
+  lastPoint = null;
+  Object.values(smoothers).forEach(s => s.reset());
+}
 
 // ---------- Bayer 8x8 ordered dithering ----------
 const BAYER8 = [
@@ -220,7 +231,7 @@ function drawScan(quad) {
       d[i] = d[i + 1] = d[i + 2] = 0.7 * dith + 0.3 * (gray + NOISE[(y % 256) * 256 + (x % 256)]);
     }
   }
-  scanCanvas.width = w; scanCanvas.height = h;
+  if (scanCanvas.width !== w || scanCanvas.height !== h) { scanCanvas.width = w; scanCanvas.height = h; }
   scanCtx.putImageData(imgData, 0, 0);
   ctx.save();
   ctx.beginPath();
@@ -278,6 +289,11 @@ async function setup() {
 }
 
 async function startCamera() {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    statusText.textContent = "KAMERA TIDAK DIDUKUNG";
+    alert("Kamera tidak bisa diakses. Gunakan browser terbaru dan buka lewat HTTPS atau localhost.");
+    return;
+  }
   startBtn.disabled = true;
   statusText.textContent = "MEMUAT MODEL...";
   try {
@@ -298,8 +314,16 @@ async function startCamera() {
     });
     await video.play();
   } catch (e) {
-    statusText.textContent = "KAMERA DITOLAK";
-    alert("Tidak bisa mengakses kamera. Izinkan akses kamera lalu coba lagi.\n\n" + e);
+    video.srcObject?.getTracks().forEach(t => t.stop());
+    video.srcObject = null;
+    const messages = {
+      NotAllowedError: ["KAMERA DITOLAK", "Izinkan akses kamera lalu coba lagi."],
+      NotFoundError: ["KAMERA TIDAK ADA", "Tidak ada kamera yang terdeteksi."],
+      NotReadableError: ["KAMERA SIBUK", "Tutup aplikasi lain yang memakai kamera lalu coba lagi."],
+    };
+    const [label, message] = messages[e.name] || ["KAMERA GAGAL", "Tidak bisa membuka kamera. Pastikan halaman dibuka lewat HTTPS atau localhost."];
+    statusText.textContent = label;
+    alert(`${message}\n\n${e}`);
     startBtn.disabled = false;
     return;
   }
@@ -311,9 +335,9 @@ async function startCamera() {
   recordBtn.title = recordBtn.disabled ? "Browser ini tidak mendukung rekaman" : "";
   running = true;
   startBtn.disabled = false;
-  missingFrames = 0;
-  lastQuad = null;
-  Object.values(smoothers).forEach(s => s.reset());
+  stopBtn.hidden = false;
+  lastVideoTime = -1;
+  resetTracking();
   requestAnimationFrame(loop);
 }
 
@@ -322,6 +346,8 @@ function stopCamera() {
   if (recorder && recorder.state === "recording") recorder.stop();
   const stream = video.srcObject;
   if (stream) stream.getTracks().forEach(t => t.stop());
+  video.srcObject = null;
+  stopBtn.hidden = true;
   startOverlay.style.display = "flex";
   hint.classList.remove("show");
   statusText.textContent = "IDLE";
@@ -332,6 +358,8 @@ function stopCamera() {
 // ---------- main loop ----------
 function loop() {
   if (!running) return;
+  if (video.currentTime === lastVideoTime) { requestAnimationFrame(loop); return; }
+  lastVideoTime = video.currentTime;
   const now = performance.now();
   const fps = 1000 / Math.max(1, now - lastFrameTime);
   lastFrameTime = now;
@@ -394,9 +422,19 @@ function loop() {
       status = "TRACKING";
       const lmList = hands[0].lmList;
       const raw = px(lmList[TRACK_FINGER]);
-      const [sx, sy] = smoothers.single.update(...raw);
-      const t = (now - t0) / 1000;
-      const color = hueCycleColor(t);
+      lastPoint = smoothers.single.update(...raw);
+    } else {
+      missingFrames++;
+      if (missingFrames > MAX_MISSING_FRAMES) {
+        lastPoint = null;
+        smoothers.single.reset();
+      }
+      status = lastPoint ? "TRACKING" : "LOST";
+    }
+
+    if (lastPoint) {
+      const [sx, sy] = lastPoint;
+      const color = hueCycleColor((now - t0) / 1000);
       ctx.save();
       ctx.shadowColor = color; ctx.shadowBlur = 25;
       ctx.fillStyle = color;
@@ -404,9 +442,6 @@ function loop() {
       ctx.lineWidth = 2; ctx.strokeStyle = "#fff"; ctx.shadowBlur = 0;
       ctx.stroke();
       ctx.restore();
-    } else {
-      missingFrames++;
-      status = missingFrames <= MAX_MISSING_FRAMES ? "TRACKING" : "LOST";
     }
   }
 
@@ -441,6 +476,13 @@ function drawDebug(hands, fps, status, px) {
 
 // ---------- UI wiring ----------
 startBtn.addEventListener("click", startCamera);
+stopBtn.addEventListener("click", stopCamera);
+video.addEventListener("resize", () => {
+  if (!running || !video.videoWidth) return;
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  resetTracking();
+});
 document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return;
   if (panel.classList.contains("open")) { setPanel(false); panelToggle.focus(); }
   else if (running) stopCamera(); });
@@ -454,35 +496,56 @@ $("panelClose").addEventListener("click", () => { setPanel(false); panelToggle.f
 
 effectModeSel.addEventListener("change", () => {
   EFFECT_MODE = effectModeSel.value;
+  resetTracking();
   fingerField.style.display = EFFECT_MODE === "single_point" ? "block" : "none";
 });
-trackFingerSel.addEventListener("change", () => { TRACK_FINGER = parseInt(trackFingerSel.value, 10); });
+trackFingerSel.addEventListener("change", () => { TRACK_FINGER = parseInt(trackFingerSel.value, 10); resetTracking(); });
 smoothingInput.addEventListener("input", () => {
   SMOOTHING = parseFloat(smoothingInput.value);
   smoothVal.textContent = SMOOTHING.toFixed(2);
 });
 debugToggle.addEventListener("change", () => { DEBUG = debugToggle.checked; });
-mirrorToggle.addEventListener("change", () => { MIRROR = mirrorToggle.checked; });
+mirrorToggle.addEventListener("change", () => { MIRROR = mirrorToggle.checked; resetTracking(); });
 
 recordBtn.addEventListener("click", () => {
   if (recorder && recorder.state === "recording") {
     recorder.stop();
     return;
   }
-  recordedChunks = [];
+  const chunks = [];
   const stream = canvas.captureStream(30);
   const mimeType = ["video/webm;codecs=vp9", "video/webm", "video/mp4"].find(m => MediaRecorder.isTypeSupported(m));
-  recorder = new MediaRecorder(stream, { mimeType });
-  recorder.ondataavailable = (e) => { if (e.data.size > 0) recordedChunks.push(e.data); };
-  recorder.onstop = () => {
-    const blob = new Blob(recordedChunks, { type: recorder.mimeType });
+  let rec;
+  try {
+    rec = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+  } catch (e) {
+    stream.getTracks().forEach(t => t.stop());
+    alert(`Rekaman tidak bisa dimulai.\n\n${e}`);
+    return;
+  }
+  rec.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+  rec.onerror = (e) => alert(`Rekaman terhenti karena error.\n\n${e.error || e.type}`);
+  rec.onstop = () => {
+    stream.getTracks().forEach(t => t.stop());
+    const blob = new Blob(chunks, { type: rec.mimeType });
     if (recordedBlobUrl) URL.revokeObjectURL(recordedBlobUrl);
     recordedBlobUrl = URL.createObjectURL(blob);
+    downloadBtn.dataset.ext = blob.type.includes("mp4") ? "mp4" : "webm";
     downloadBtn.disabled = false;
-    recordBtn.textContent = "Rekam";
-    recordBtn.classList.remove("recording");
+    // jangan ubah tombol kalau rekaman baru sudah berjalan
+    if (recorder === rec) {
+      recordBtn.textContent = "Rekam";
+      recordBtn.classList.remove("recording");
+    }
   };
-  recorder.start();
+  try {
+    rec.start();
+    recorder = rec;
+  } catch (e) {
+    stream.getTracks().forEach(t => t.stop());
+    alert(`Rekaman tidak bisa dimulai.\n\n${e}`);
+    return;
+  }
   recordBtn.textContent = "Stop";
   recordBtn.classList.add("recording");
 });
@@ -491,7 +554,7 @@ downloadBtn.addEventListener("click", () => {
   if (!recordedBlobUrl) return;
   const a = document.createElement("a");
   a.href = recordedBlobUrl;
-  a.download = `finger-frame-scan-${Date.now()}.${recorder.mimeType.includes("mp4") ? "mp4" : "webm"}`;
+  a.download = `finger-frame-scan-${Date.now()}.${downloadBtn.dataset.ext}`;
   a.click();
 });
 </script>
