@@ -10,9 +10,9 @@ A real-time hand tracking visual experiment built with HTML, CSS, JavaScript, an
 
 Finger Frame Scan is a browser-based interactive visual application that uses real-time hand tracking to create dynamic visual effects.
 
-By detecting hand landmarks through the MediaPipe HandLandmarker model, the application transforms hand movements into interactive visual elements.
+Using the MediaPipe HandLandmarker model, the application detects hand landmarks and transforms hand movements into interactive visual elements.
 
-In Frame Scan mode, the application tracks the thumb and index finger of both hands to generate a dynamic geometric frame. The area inside the frame displays a grayscale dithering effect with animated neon outlines.
+In Frame Scan mode, the application tracks the thumb and index finger of both hands to generate a dynamic four-point frame. The area inside the frame displays a grayscale dithering effect with animated neon outlines.
 
 A Single Point mode is also available for tracking individual fingers.
 
@@ -47,13 +47,27 @@ A Single Point mode is also available for tracking individual fingers.
 4. Select an effect mode from the settings panel.
 5. Move your hands in front of the camera to interact with the visual effects.
 6. Adjust smoothing, mirroring, and debug settings as needed.
-7. Use the recording controls to capture and download the result.
+
+### Camera Controls
+
+Click **Matikan kamera** or press `Esc` to stop the camera.
+
+If the settings panel is open, pressing `Esc` closes the panel first.
+
+### Recording
+
+1. Open **Pengaturan**.
+2. Click **Rekam** to start recording.
+3. Click **Stop** to finish recording.
+4. Click **Unduh** to save the recorded video.
+
+The exported format (WebM or MP4) depends on browser support.
 
 ### Available Modes
 
 **Frame Scan (4 Fingers)**
 
-Tracks the thumb and index finger of both hands to create a dynamic rectangular frame.
+Tracks the thumb and index finger of both hands to create a dynamic four-point frame.
 
 **Single Point (1 Finger)**
 
@@ -77,8 +91,16 @@ cd hand-tracking-effect-demo
 
 3. Start a local development server:
 
+**Windows:**
+
 ```bash
 python -m http.server 8000
+```
+
+**macOS / Linux:**
+
+```bash
+python3 -m http.server 8000
 ```
 
 4. Open the following address in your browser:
