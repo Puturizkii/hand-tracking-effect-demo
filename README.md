@@ -2,71 +2,117 @@
 
 A real-time hand tracking visual experiment built with HTML, CSS, JavaScript, and MediaPipe.
 
-## Preview
+## Live Demo
 
-<!-- Screenshot will be added here -->
-![Finger Frame Scan Preview](assets/preview.png)
+**[Open Finger Frame Scan](https://puturizkii.github.io/hand-tracking-effect-demo/)**
 
 ## Overview
 
-Finger Frame Scan is a browser-based interactive visual application that uses hand tracking to create dynamic visual effects.
+Finger Frame Scan is a browser-based interactive visual application that uses real-time hand tracking to create dynamic visual effects.
 
-By tracking the thumb and index finger positions of both hands, the application creates a frame that follows hand movements.
+By detecting hand landmarks through the MediaPipe HandLandmarker model, the application transforms hand movements into interactive visual elements.
 
-The area inside the frame displays a grayscale dithering effect, while the border features animated neon colors.
+In Frame Scan mode, the application tracks the thumb and index finger of both hands to generate a dynamic geometric frame. The area inside the frame displays a grayscale dithering effect with animated neon outlines.
+
+A Single Point mode is also available for tracking individual fingers.
 
 ## Features
 
-- Real-time hand tracking.
-- Two-hand tracking mode.
-- Dynamic geometric frame.
-- Grayscale dithering effect.
-- Animated neon outlines.
+- Real-time hand tracking using MediaPipe.
+- Two-hand tracking for dynamic frame generation.
 - Single-finger tracking mode.
+- Grayscale ordered dithering effect.
+- Animated neon outlines.
 - Adjustable tracking smoothing.
 - Debug visualization.
 - Camera mirroring.
+- Camera start and stop controls.
 - Screen recording and video download.
 
 ## Technologies
 
-- HTML5
-- CSS3
-- JavaScript
-- MediaPipe HandLandmarker
-- Canvas API
-- MediaRecorder API
-- getUserMedia API
+- **HTML5** – Application structure.
+- **CSS3** – Styling and responsive layout.
+- **JavaScript** – Application logic and interactions.
+- **MediaPipe HandLandmarker** – Real-time hand detection and landmark tracking.
+- **Canvas API** – Rendering visual effects.
+- **MediaRecorder API** – Recording and exporting visual output.
+- **getUserMedia API** – Accessing the device camera.
 
-## How to Run
+## How to Use
 
-1. Open the live demo or download this repository.
-2. Open the application in a modern browser.
-3. Allow camera access when prompted.
-4. Start moving your hands in front of the camera.
-5. Experiment with the available settings.
+1. Open the [Live Demo](https://puturizkii.github.io/hand-tracking-effect-demo/).
+2. Click **Nyalakan kamera** to activate your camera.
+3. Allow camera access when prompted by your browser.
+4. Select an effect mode from the settings panel.
+5. Move your hands in front of the camera to interact with the visual effects.
+6. Adjust smoothing, mirroring, and debug settings as needed.
+7. Use the recording controls to capture and download the result.
 
-An internet connection is required to load the MediaPipe library and model.
+### Available Modes
 
-## Demo Video
+**Frame Scan (4 Fingers)**
 
-Watch the demonstration:
+Tracks the thumb and index finger of both hands to create a dynamic rectangular frame.
 
-[View Demo Video](assets/demo.mp4)
+**Single Point (1 Finger)**
+
+Tracks one selected finger and displays an animated visual point that follows its movement.
+
+## Running Locally
+
+To run the project locally:
+
+1. Clone the repository:
+
+```bash
+git clone https://github.com/Puturizkii/hand-tracking-effect-demo.git
+```
+
+2. Navigate to the project directory:
+
+```bash
+cd hand-tracking-effect-demo
+```
+
+3. Start a local development server:
+
+```bash
+python -m http.server 8000
+```
+
+4. Open the following address in your browser:
+
+```text
+http://localhost:8000
+```
+
+5. Allow camera access when prompted.
+
+**Note:** Camera access requires HTTPS or localhost. Opening the HTML file directly using a `file://` URL may prevent camera access.
+
+An active internet connection is required to load the MediaPipe library, WebAssembly files, and hand tracking model from external services.
 
 ## Project Structure
 
 ```text
 hand-tracking-effect-demo/
 ├── index.html
-├── README.md
-└── assets/
-    ├── preview.png
-    └── demo.mp4
+└── README.md
 ```
+
+## Privacy
+
+Camera frames are processed locally in the browser using MediaPipe.
+
+The application does not implement a server-side video upload feature.
 
 ## Author
 
 **Putu Rizki**
 
 GitHub: [@Puturizkii](https://github.com/Puturizkii)
+
+---
+
+*An experimental project exploring browser-based computer vision and interactive visual effects.*
